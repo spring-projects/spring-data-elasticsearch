@@ -375,7 +375,8 @@ class ResponseConverter {
 
 		List<ReindexResponse.Failure> failures = reindexResponse.failures() //
 				.stream() //
-				.map(this::reindexResponseFailureOf) //
+				.filter(it -> it.isBulk())
+				.map(it -> reindexResponseFailureOf(it.bulk())) //
 				.collect(Collectors.toList());
 
 		// noinspection ConstantConditions
@@ -430,7 +431,9 @@ class ResponseConverter {
 		// the code for the methods taking a DeleteByQueryResponse or a UpdateByQueryResponse is duplicated because the
 		// Elasticsearch responses do not share a common class
 		// noinspection DuplicatedCode
-		List<ByQueryResponse.Failure> failures = response.failures().stream().map(this::byQueryResponseFailureOf)
+		List<ByQueryResponse.Failure> failures = response.failures().stream()
+				.filter(it -> it.isBulk())
+				.map(it -> byQueryResponseFailureOf(it.bulk()))
 				.collect(Collectors.toList());
 
 		ByQueryResponse.ByQueryResponseBuilder builder = ByQueryResponse.builder();
@@ -477,7 +480,9 @@ class ResponseConverter {
 		// the code for the methods taking a DeleteByQueryResponse or a UpdateByQueryResponse is duplicated because the
 		// Elasticsearch responses do not share a common class
 		// noinspection DuplicatedCode
-		List<ByQueryResponse.Failure> failures = response.failures().stream().map(this::byQueryResponseFailureOf)
+		List<ByQueryResponse.Failure> failures = response.failures().stream()
+				.filter(it -> it.isBulk())
+				.map(it -> byQueryResponseFailureOf(it.bulk()))
 				.collect(Collectors.toList());
 
 		ByQueryResponse.ByQueryResponseBuilder builder = ByQueryResponse.builder();
