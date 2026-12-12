@@ -125,6 +125,8 @@ final class BulkRequestSplitter {
 				binaryOperation = BulkOperation.of(bo -> bo.index(i -> {
 					copyBaseProperties(index, i);
 					return i //
+							.version(index.version())
+							.versionType(index.versionType())
 							.pipeline(index.pipeline()) //
 							.requireAlias(index.requireAlias()) //
 							.document(document);
@@ -137,6 +139,8 @@ final class BulkRequestSplitter {
 				binaryOperation = BulkOperation.of(bo -> bo.create(c -> {
 					copyBaseProperties(create, c);
 					return c //
+							.version(create.version())
+							.versionType(create.versionType())
 							.pipeline(create.pipeline()) //
 							.requireAlias(create.requireAlias()) //
 							.document(document);
@@ -178,9 +182,7 @@ final class BulkRequestSplitter {
 				.index(source.index()) //
 				.ifPrimaryTerm(source.ifPrimaryTerm()) //
 				.ifSeqNo(source.ifSeqNo()) //
-				.routing(source.routing()) //
-				.version(source.version()) //
-				.versionType(source.versionType());
+				.routing(source.routing());
 	}
 
 	/**
