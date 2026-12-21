@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.elasticsearch.annotations.FieldType;
@@ -199,7 +200,26 @@ class CriteriaQueryProcessor extends AbstractQueryProcessor {
 	private static Query.Builder queryFor(Criteria.CriteriaEntry entry, Field field, @Nullable Float boost) {
 
 		String fieldName = field.getName();
-		boolean isKeywordField = FieldType.Keyword == field.getFieldType();
+		Function<@Nullable FieldType, Boolean> useTermsForInQueries = fieldType -> {
+
+			if (fieldType == null) {
+				return false;
+			}
+
+			switch (fieldType) {
+				case Annotated_Text:
+				case Auto:
+				case Flattened:
+				case Match_Only_Text:
+				case Nested:
+				case Object:
+				case Search_As_You_Type:
+				case Text:
+					return false;
+				default:
+					return true;
+			}
+		};
 
 		Criteria.OperationKey key = entry.getKey();
 		Object value = key.hasValue() ? entry.getValue() : null;
@@ -315,7 +335,7 @@ class CriteriaQueryProcessor extends AbstractQueryProcessor {
 				break;
 			case IN:
 				if (value instanceof Iterable<?> iterable) {
-					if (isKeywordField) {
+					if (useTermsForInQueries.apply(field.getFieldType())) {
 						queryBuilder.bool(bb -> bb //
 								.must(mb -> mb //
 										.terms(tb -> tb //
@@ -336,7 +356,7 @@ class CriteriaQueryProcessor extends AbstractQueryProcessor {
 				break;
 			case NOT_IN:
 				if (value instanceof Iterable<?> iterable) {
-					if (isKeywordField) {
+					if (useTermsForInQueries.apply(field.getFieldType())) {
 						queryBuilder.bool(bb -> bb //
 								.mustNot(mnb -> mnb //
 										.terms(tb -> tb //

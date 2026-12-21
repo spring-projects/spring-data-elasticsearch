@@ -20,11 +20,15 @@ import static org.springframework.data.elasticsearch.client.elc.JsonUtils.*;
 
 import co.elastic.clients.json.JsonpMapper;
 import co.elastic.clients.json.jackson.JacksonJsonpMapper;
-
 import org.json.JSONException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.data.elasticsearch.annotations.FieldType;
 import org.springframework.data.elasticsearch.core.query.Criteria;
+import org.springframework.data.elasticsearch.core.query.Field;
+import org.springframework.data.elasticsearch.core.query.SimpleField;
 
 /**
  * @author Peter-Josef Meisch
@@ -483,74 +487,165 @@ class CriteriaQueryProcessorUnitTests {
 		assertEquals(expected, queryString, false);
 	}
 
-    @Test
-    void shouldWrapOrCriteria() throws JSONException {
-        // Given
-        String expected = """
-                 {
-                    "bool": {
-                       "should": [
-                          {
-                             "query_string": {
-                                "analyze_wildcard": true,
-                                "fields": [
-                                   "field1"
-                                ],
-                                "query": "*xyz*"
-                             }
-                          },
-                          {
-                             "bool": {
-                                "must_not": [
-                                   {
-                                      "query_string": {
-                                         "boost": 1.5,
-                                         "default_operator": "and",
-                                         "fields": [
-                                            "field1"
-                                         ],
-                                         "query": "abc"
-                                      }
-                                   }
-                                ]
-                             }
-                          },
-                          {
-                             "bool": {
-                                "must": [
-                                   {
-                                      "query_string": {
-                                         "analyze_wildcard": true,
-                                         "fields": [
-                                            "field2"
-                                         ],
-                                         "query": "elastic*"
-                                      }
-                                   }
-                                ]
-                             }
-                          }
-                       ]
-                    }
-                 }
-                """;
+	@Test
+	void shouldWrapOrCriteria() throws JSONException {
+		// Given
+		String expected = """
+				 {
+				    "bool": {
+				       "should": [
+				          {
+				             "query_string": {
+				                "analyze_wildcard": true,
+				                "fields": [
+				                   "field1"
+				                ],
+				                "query": "*xyz*"
+				             }
+				          },
+				          {
+				             "bool": {
+				                "must_not": [
+				                   {
+				                      "query_string": {
+				                         "boost": 1.5,
+				                         "default_operator": "and",
+				                         "fields": [
+				                            "field1"
+				                         ],
+				                         "query": "abc"
+				                      }
+				                   }
+				                ]
+				             }
+				          },
+				          {
+				             "bool": {
+				                "must": [
+				                   {
+				                      "query_string": {
+				                         "analyze_wildcard": true,
+				                         "fields": [
+				                            "field2"
+				                         ],
+				                         "query": "elastic*"
+				                      }
+				                   }
+				                ]
+				             }
+				          }
+				       ]
+				    }
+				 }
+				""";
 
-        Criteria criteria = Criteria.where("field1")
-                .contains("xyz")
-                .or(
-                        Criteria.where("field1")
-                                .is("abc").not()
-                                .boost(1.5f)
-                                .subCriteria(
-                                        Criteria.where("field2")
-                                                .startsWith("elastic")
-                                )
-                );
+		Criteria criteria = Criteria.where("field1")
+				.contains("xyz")
+				.or(
+						Criteria.where("field1")
+								.is("abc").not()
+								.boost(1.5f)
+								.subCriteria(
+										Criteria.where("field2")
+												.startsWith("elastic")));
 
-        // Then
-        String queryString = queryToJson(CriteriaQueryProcessor.createQuery(criteria), mapper);
+		// Then
+		String queryString = queryToJson(CriteriaQueryProcessor.createQuery(criteria), mapper);
 
-        assertEquals(expected, queryString, false);
-    }
+		assertEquals(expected, queryString, false);
+	}
 
+	@ParameterizedTest // #3396
+	@EnumSource(FieldType.class)
+	void shouldMapInQuerytoCorrectQueryForFieldType(FieldType fieldType) throws JSONException {
+
+		Field field = new SimpleField("field1");
+		field.setFieldType(fieldType);
+
+		Criteria criteria = Criteria.where(field).in("value1", "value2");
+
+		String queryStringOrQuery = """
+				{
+				  "bool": {
+				    "must": [
+				      {
+				        "query_string": {
+				          "fields": ["field1"],
+				          "query": "\\"value1\\" \\"value2\\""
+				        }
+				      }
+				    ]
+				  }
+				}
+				""";
+		String termsQuery = """
+				{
+				  "bool": {
+				    "must": [
+				      {
+				        "bool": {
+				          "must": [
+				            {
+				              "terms": {
+				                "field1": [
+				                  "value1",
+				                  "value2"
+				                ]
+				              }
+				            }
+				          ]
+				        }
+				      }
+				    ]
+				  }
+				    }
+				""";
+
+		String queryString = queryToJson(CriteriaQueryProcessor.createQuery(criteria), mapper);
+
+		switch (fieldType) {
+			case Annotated_Text:
+			case Auto:
+			case Flattened:
+			case Match_Only_Text:
+			case Nested:
+			case Object:
+			case Search_As_You_Type:
+			case Text:
+				assertEquals(queryStringOrQuery, queryString, true);
+				break;
+			case Keyword:
+			case Long:
+			case Integer:
+			case Short:
+			case Byte:
+			case Double:
+			case Float:
+			case Half_Float:
+			case Scaled_Float:
+			case Date:
+			case Date_Nanos:
+			case Boolean:
+			case Binary:
+			case Integer_Range:
+			case Float_Range:
+			case Long_Range:
+			case Double_Range:
+			case Date_Range:
+			case Ip_Range:
+			case Ip:
+			case TokenCount:
+			case Percolator:
+			case Rank_Feature:
+			case Rank_Features:
+			case Wildcard:
+			case Dense_Vector:
+			case Constant_Keyword:
+			case Alias:
+			case Version:
+			case Murmur3:
+				assertEquals(termsQuery, queryString, true);
+				break;
+		}
+	}
 }

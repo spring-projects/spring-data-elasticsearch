@@ -48,6 +48,18 @@ The method name above will be translated into the following Elasticsearch json q
 
 A list of supported keywords for Elasticsearch is shown below.
 
+For the "In" or "Not" entries: "Analyzed field type" is one of:
+
+-  Annotated_Text
+-  Auto
+-  Flattened
+-  Match_Only_Text
+-  Nested
+-  Object
+-  Search_As_You_Type
+-  Text
+
+
 [cols="1,2,3",options="header"]
 .Supported keywords inside method names
 |===
@@ -208,7 +220,7 @@ A list of supported keywords for Elasticsearch is shown below.
 }
 }}`
 
-| `In` (when annotated as FieldType.Keyword)
+| `In` (for non-Analyzed field types)
 | `findByNameIn(Collection<String>names)`
 | `{ "query" : {
 "bool" : {
@@ -223,11 +235,11 @@ A list of supported keywords for Elasticsearch is shown below.
 }}`
 
 
-| `In`
+| `In` (for Analyzed field types)
 | `findByNameIn(Collection<String>names)`
 | `{ "query": {"bool": {"must": [{"query_string":{"query": "\"?\" \"?\"", "fields": ["name"]}}]}}}`
 
-| `NotIn`  (when annotated as FieldType.Keyword)
+| `NotIn`  (for non-Analyzed field types)
 | `findByNameNotIn(Collection<String>names)`
 | `{ "query" : {
 "bool" : {
@@ -241,7 +253,7 @@ A list of supported keywords for Elasticsearch is shown below.
 }
 }}`
 
-| `NotIn`
+| `NotIn` (for Analyzed field types)
 | `findByNameNotIn(Collection<String>names)`
 | `{"query": {"bool": {"must": [{"query_string": {"query": "NOT(\"?\" \"?\")", "fields": ["name"]}}]}}}`
 
