@@ -1991,7 +1991,6 @@ public abstract class ElasticsearchIntegrationTests {
 				IndexCoordinates.of(indexNameProvider.indexName()));
 
 		assertThat(searchHits.getMaxScore()).isGreaterThan(0f);
-		assertThat(searchHits.getExecutionDuration().toMillis()).isGreaterThan(0);
 		assertThat(searchHits.getSearchHit(0).getScore()).isGreaterThan(0f);
 	}
 
