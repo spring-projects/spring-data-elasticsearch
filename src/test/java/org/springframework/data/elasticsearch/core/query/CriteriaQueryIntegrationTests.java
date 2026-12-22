@@ -16,7 +16,7 @@
 package org.springframework.data.elasticsearch.core.query;
 
 import static org.assertj.core.api.Assertions.*;
-import static org.springframework.data.elasticsearch.annotations.FieldType.*;
+import static org.springframework.data.elasticsearch.annotations.FieldType.Text;
 import static org.springframework.data.elasticsearch.utils.IdGenerator.*;
 import static org.springframework.data.elasticsearch.utils.IndexBuilder.*;
 
@@ -25,6 +25,7 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +33,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 import org.springframework.data.elasticsearch.annotations.Document;
 import org.springframework.data.elasticsearch.annotations.Field;
+import org.springframework.data.elasticsearch.annotations.FieldType;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.SearchHit;
 import org.springframework.data.elasticsearch.core.SearchHits;
@@ -707,6 +709,34 @@ public abstract class CriteriaQueryIntegrationTests {
 		assertThat(sampleEntity1).isNotNull();
 	}
 
+	@Test // #3396
+	@DisplayName("should perfom in operation for text and non text")
+	void shouldPerfomInOperationForTextAndNonText() {
+
+		for (int i = 1; i <= 10; i++) {
+			SampleEntity sampleEntity = new SampleEntity();
+			var id = "" + i;
+			sampleEntity.setId(id);
+			sampleEntity.setMessage(id);
+			sampleEntity.setRate(i);
+			operations.save(sampleEntity);
+		}
+
+		var criteriaText = Criteria.where("message").in("1", "3", "5", "7");
+		var criteriaInt = Criteria.where("rate").in(1, 3, 5, 7);
+
+		var searchHits = operations.search(new CriteriaQuery(criteriaText), SampleEntity.class);
+		var ids = searchHits.getSearchHits().stream().map(SearchHit::getId).toList();
+
+		assertThat(ids).containsExactlyInAnyOrder("1", "3", "5", "7");
+
+		searchHits = operations.search(new CriteriaQuery(criteriaInt), SampleEntity.class);
+		ids = searchHits.getSearchHits().stream().map(SearchHit::getId).toList();
+
+		assertThat(ids).containsExactlyInAnyOrder("1", "3", "5", "7");
+
+	}
+
 	@Document(indexName = "#{@indexNameProvider.indexName()}")
 	static class SampleEntity {
 		@Nullable
@@ -715,7 +745,7 @@ public abstract class CriteriaQueryIntegrationTests {
 		@Field(type = Text, store = true, fielddata = true) private String type;
 		@Nullable
 		@Field(type = Text, store = true, fielddata = true) private String message;
-		private int rate;
+		@Field(type = FieldType.Integer) private int rate;
 		@Nullable
 		@Version private Long version;
 
